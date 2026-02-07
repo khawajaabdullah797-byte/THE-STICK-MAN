@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runner Engine</title>
+<style>
+  body { margin:0; background:#111; overflow:hidden; }
+  canvas { display:block; margin:auto; background:#f4d28c; }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+/* ================== CORE ================== */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+  canvas.width = window.innerWidth;
+  canvas.height = Math.min(300, window.innerHeight);
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ================== GAME STATE ================== */
+const STATE = {
+  START: "start",
+  RUNNING: "running",
+  PAUSED: "paused",
+  GAMEOVER: "gameover"
+};
+let gameState = STATE.START;
+
+/* ================== INPUT ================== */
+let input = { jump:false };
+
+document.addEventListener("keydown", e=>{
+  if(e.code==="Space") input.jump=true;
+  if(e.code==="KeyP"){
+    if(gameState===STATE.RUNNING) gameState=STATE.PAUSED;
+    else if(gameState===STATE.PAUSED) gameState=STATE.RUNNING;
+  }
+});
+
+canvas.addEventListener("touchstart", ()=> input.jump=true);
+
+document.addEventListener("visibilitychange", ()=>{
+  if(document.hidden && gameState===STATE.RUNNING)
+    gameState = STATE.PAUSED;
+});
+
+/* ================== PLAYER ================== */
+const player = {
+  x:80, y:0, vy:0,
+  w:30, h:50,
+  onGround:true,
+  state:"idle"
+};
+
+const groundY = ()=> canvas.height - 40;
+
+/* ================== TIME ================== */
+let last = 0;
+function loop(ts){
+  const dt = (ts - last) / 1000;
+  last = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ================== UPDATE ================== */
+function update(dt){
+  if(gameState===STATE.START){
+    if(input.jump){
+      gameState = STATE.RUNNING;
+      input.jump=false;
+    }
+    return;
+  }
+
+  if(gameState===STATE.GAMEOVER){
+    if(input.jump){
+      resetGame();
+      input.jump=false;
+    }
+    return;
+  }
+
+  if(gameState!==STATE.RUNNING) return;
+
+  // gravity
+  player.vy += 2000 * dt;
+  player.y += player.vy * dt;
+
+  if(player.y >= groundY()-player.h){
+    if(!player.onGround){
+      // landing dust later
+    }
+    player.y = groundY()-player.h;
+    player.vy = 0;
+    player.onGround = true;
+    player.state = "run";
+  }
+
+  if(input.jump && player.onGround){
+    player.vy = -700;
+    player.onGround = false;
+    player.state = "jump";
+  }
+
+  input.jump = false;
+}
+
+/* ================== DRAW ================== */
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // ground
+  ctx.fillStyle="#c68642";
+  ctx.fillRect(0, groundY(), canvas.width, 40);
+
+  // player
+  ctx.strokeStyle="#000";
+  ctx.lineWidth=3;
+
+  ctx.beginPath();
+  ctx.arc(player.x+15, player.y+10, 10, 0, Math.PI*2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(player.x+15, player.y+20);
+  ctx.lineTo(player.x+15, player.y+50);
+  ctx.stroke();
+
+  // UI
+  ctx.fillStyle="#000";
+  ctx.font="20px Arial";
+
+  if(gameState===STATE.START)
+    ctx.fillText("TAP / SPACE TO START", canvas.width/2-120, canvas.height/2);
+
+  if(gameState===STATE.PAUSED)
+    ctx.fillText("PAUSED", canvas.width/2-40, canvas.height/2);
+
+  if(gameState===STATE.GAMEOVER)
+    ctx.fillText("GAME OVER — TAP TO RESTART", canvas.width/2-160, canvas.height/2);
+}
+
+/* ================== RESET ================== */
+function resetGame(){
+  player.y = groundY()-player.h;
+  player.vy = 0;
+  player.onGround = true;
+  gameState = STATE.RUNNING;
+}
+</script>
+
+</body>
+</html>
